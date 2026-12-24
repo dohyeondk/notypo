@@ -100,9 +100,9 @@ struct ProofreadSessionLifecycleTests {
         #expect(session.attributedString == original)
     }
 
-    @Test func discardDuringDelaySkipsInference() async {
+    @Test func immediateDiscardSkipsInference() async {
         let session = StubSession(originalText: "original")
-        session.start(after: .seconds(5))
+        session.start()
         session.cancel()
         await session.task?.value
 

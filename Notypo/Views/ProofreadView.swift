@@ -75,7 +75,7 @@ struct ProofreadView: View {
         .frame(width: 520)
         .onAppear {
             if session.phase == .ready {
-                session.start(after: .milliseconds(500))
+                session.start()
             }
         }
     }

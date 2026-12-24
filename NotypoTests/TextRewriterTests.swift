@@ -110,7 +110,9 @@ struct TextRewriterTests {
         let rewriter = TextRewriter(pasteboard: board) { command in
             commands.append(command)
             board.clearContents()
-            board.setString("selected", forType: .string)
+            DispatchQueue.main.async {
+                board.setString("selected", forType: .string)
+            }
         }
 
         async let first = rewriter.readSelection()
