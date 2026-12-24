@@ -14,7 +14,7 @@ struct ProofreadView: View {
     private var toolbar: some View {
         HStack(spacing: 20) {
             DiscardButton {
-                session.onDiscard?()
+                session.onDismiss?()
             }
 
             Group {
@@ -26,9 +26,13 @@ struct ProofreadView: View {
 
                 CopyButton(string: session.corrected)
 
-                if case .succeeded(let corrected) = session.phase, let apply = session.onApply {
-                    ApplyButton {
-                        apply(corrected)
+                if case .succeeded(let corrected) = session.phase {
+                    if let apply = session.onApply {
+                        ApplyButton { Task { await apply(corrected) } }
+                    } else {
+                        Text("Copy and paste manually")
+                            .foregroundStyle(.secondary)
+                            .help("Notypo can’t verify the original selection.")
                     }
                 }
             }
@@ -45,14 +49,6 @@ struct ProofreadView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             TextView(string: session.attributedString)
-
-            if case .succeeded = session.phase, session.onApply == nil {
-                Label("Can’t verify the selection. Copy and paste the correction manually.", systemImage: "info.circle")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 12)
-            }
 
             toolbar
                 .padding(12)

@@ -38,22 +38,18 @@ final class AppState {
         let session = ProofreadSession(originalText: text)
         currentSession = session
 
-        session.onDiscard = { [weak self, weak session] in
+        session.onDismiss = { [weak self, weak session] in
             guard let self, self.currentSession === session else { return }
             self.currentSession = nil
         }
 
         guard let target, target.text == text else { return }
         session.onApply = { [weak self, weak session] corrected in
-            Task { @MainActor in
-                guard let self, let session, self.currentSession === session else { return }
-                let applied = await TextRewriter.shared.replaceSelection(with: corrected, at: target)
-                guard self.currentSession === session else { return }
-                if applied {
-                    self.currentSession = nil
-                } else {
-                    session.onApply = nil
-                }
+            guard let session, self?.currentSession === session else { return }
+            if await TextRewriter.shared.replaceSelection(with: corrected, at: target) {
+                session.onDismiss?()
+            } else {
+                session.onApply = nil
             }
         }
     }

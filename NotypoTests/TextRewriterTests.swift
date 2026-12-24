@@ -45,7 +45,7 @@ struct TextRewriterTests {
         defer { board.releaseGlobally() }
         let original = target()
         var pastedText: String?
-        let rewriter = TextRewriter(pasteboard: board, currentTarget: { original }, sendCommand: { command in
+        let rewriter = TextRewriter(pasteboard: board) { command in
             switch command {
             case .copy:
                 board.clearContents()
@@ -54,14 +54,14 @@ struct TextRewriterTests {
                 #expect(processID == original.processID)
                 pastedText = board.string(forType: .string)
             }
-        })
+        }
 
         let selection = await rewriter.readSelection()
         #expect(selection == "tyop")
         #expect(board.pasteboardItems?.isEmpty == true)
         board.clearContents()
         board.setString("copied during review", forType: .string)
-        let applied = await rewriter.replaceSelection(with: "typo", at: original)
+        let applied = await rewriter.replaceSelection(with: "typo", at: original, currentTarget: { original })
         #expect(applied)
         #expect(pastedText == "typo")
         #expect(board.string(forType: .string) == "copied during review")
@@ -152,12 +152,12 @@ struct TextRewriterTests {
         defer { board.releaseGlobally() }
         board.setString("original", forType: .string)
         let original = target()
-        let rewriter = TextRewriter(pasteboard: board, currentTarget: { original }, sendCommand: { _ in
+        let rewriter = TextRewriter(pasteboard: board) { _ in
             board.clearContents()
             board.setString("new copy", forType: .string)
-        })
+        }
 
-        let applied = await rewriter.replaceSelection(with: "corrected", at: original)
+        let applied = await rewriter.replaceSelection(with: "corrected", at: original, currentTarget: { original })
         #expect(applied)
         #expect(board.string(forType: .string) == "new copy")
     }
@@ -176,11 +176,11 @@ struct TextRewriterTests {
             nil
         ]
 
+        let rewriter = TextRewriter(pasteboard: board) { _ in
+            Issue.record("Unexpected paste into a changed or unavailable target")
+        }
         for current in changes {
-            let rewriter = TextRewriter(pasteboard: board, currentTarget: { current }, sendCommand: { _ in
-                Issue.record("Unexpected paste into a changed or unavailable target")
-            })
-            let applied = await rewriter.replaceSelection(with: "typo", at: original)
+            let applied = await rewriter.replaceSelection(with: "typo", at: original, currentTarget: { current })
             #expect(!applied)
             #expect(board.changeCount == count)
             #expect(board.string(forType: .string) == "clipboard")

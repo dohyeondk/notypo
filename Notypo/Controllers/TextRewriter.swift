@@ -11,16 +11,10 @@ final class TextRewriter {
     }
 
     private let pasteboard: NSPasteboard
-    private let currentTarget: @MainActor () -> ReplacementTarget?
     private let sendCommand: @MainActor (Command) -> Void
     private var isUsingPasteboard = false
 
-    init(
-        pasteboard: NSPasteboard,
-        currentTarget: @escaping @MainActor () -> ReplacementTarget? = ReplacementTarget.current,
-        sendCommand: @escaping @MainActor (Command) -> Void
-    ) {
-        self.currentTarget = currentTarget
+    init(pasteboard: NSPasteboard, sendCommand: @escaping @MainActor (Command) -> Void) {
         self.pasteboard = pasteboard
         self.sendCommand = sendCommand
     }
@@ -42,7 +36,11 @@ final class TextRewriter {
         return pasteboard.string(forType: .string)
     }
 
-    func replaceSelection(with text: String, at target: ReplacementTarget) async -> Bool {
+    func replaceSelection(
+        with text: String,
+        at target: ReplacementTarget,
+        currentTarget: @MainActor () -> ReplacementTarget? = ReplacementTarget.current
+    ) async -> Bool {
         guard !isUsingPasteboard, !Task.isCancelled else { return false }
         isUsingPasteboard = true
         defer { isUsingPasteboard = false }
