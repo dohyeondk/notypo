@@ -28,3 +28,71 @@ struct ProofreadSessionTests {
         )
     }
 }
+
+@MainActor
+struct ProofreadCancellationTests {
+
+    private final class StubSession: ProofreadSession {
+        var calls = 0
+        var response: (StubSession) throws -> String = { _ in "corrected" }
+
+        override func proofread(text: String, toneGuide: String) async throws -> String {
+            calls += 1
+            return try response(self)
+        }
+    }
+
+    @Test func discardDuringDelaySkipsInference() async {
+        let session = StubSession(originalText: "original")
+        session.start(after: .seconds(5))
+        session.cancel()
+        await session.task?.value
+
+        #expect(session.calls == 0)
+        #expect(session.phase == .cancelled)
+        #expect(!session.isProcessing)
+    }
+
+    @Test func discardedSessionCannotRestart() async {
+        let session = StubSession(originalText: "original")
+        session.cancel()
+        session.start()
+        await session.task?.value
+
+        #expect(session.calls == 0)
+        #expect(session.phase == .cancelled)
+    }
+
+    @Test func discardIgnoresLateResult() async {
+        let session = StubSession(originalText: "original")
+        session.response = { active in
+            active.cancel()
+            #expect(Task.isCancelled)
+            return "late result"
+        }
+        session.start()
+        await session.task?.value
+
+        #expect(session.calls == 1)
+        #expect(session.phase == .cancelled)
+        #expect(session.corrected == "original")
+    }
+
+    @Test func discardDuringRetryIgnoresLateError() async {
+        let session = StubSession(originalText: "original")
+        session.start()
+        await session.task?.value
+        #expect(session.phase == .succeeded(corrected: "corrected"))
+
+        session.response = { active in
+            active.cancel()
+            #expect(Task.isCancelled)
+            throw CancellationError()
+        }
+        session.start()
+        await session.task?.value
+
+        #expect(session.calls == 2)
+        #expect(session.phase == .cancelled)
+    }
+}

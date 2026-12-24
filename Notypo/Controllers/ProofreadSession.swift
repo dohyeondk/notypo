@@ -11,12 +11,14 @@ class ProofreadSession: Identifiable {
         case processing
         case succeeded(corrected: String)
         case failed
+        case cancelled
     }
 
     let id = UUID()
     let originalText: String
 
-    var phase: Phase = .ready
+    private(set) var phase: Phase = .ready
+    @ObservationIgnored private(set) var task: Task<Void, Never>?
 
     var isProcessing: Bool { phase == .ready || phase == .processing }
 
@@ -40,13 +42,31 @@ class ProofreadSession: Identifiable {
         self.originalText = originalText
     }
 
-    func run() async {
-        guard phase != .processing else {
-            return
-        }
+    func start(after delay: Duration = .zero) {
+        guard phase != .processing, phase != .cancelled else { return }
 
         phase = .processing
+        task = Task {
+            do {
+                if delay > .zero {
+                    try await Task.sleep(for: delay)
+                }
+                try Task.checkCancellation()
+                let corrected = try await correctedText()
+                try Task.checkCancellation()
+                phase = .succeeded(corrected: corrected)
+            } catch {
+                if !Task.isCancelled { phase = .failed }
+            }
+        }
+    }
 
+    func cancel() {
+        task?.cancel()
+        phase = .cancelled
+    }
+
+    private func correctedText() async throws -> String {
         let text = originalText
         let toneGuide = ProofreadService.shared.toneGuide
 
@@ -54,12 +74,8 @@ class ProofreadSession: Identifiable {
         let trailing = String(text.reversed().prefix(while: \.isWhitespace).reversed())
         let trimmed = String(text.dropFirst(leading.count).dropLast(trailing.count))
 
-        do {
-            let corrected = try await proofread(text: trimmed, toneGuide: toneGuide)
-            phase = .succeeded(corrected: leading + corrected + trailing)
-        } catch {
-            phase = .failed
-        }
+        let corrected = try await proofread(text: trimmed, toneGuide: toneGuide)
+        return leading + corrected + trailing
     }
 
     func proofread(text: String, toneGuide: String) async throws -> String {
