@@ -96,3 +96,48 @@ struct ProofreadCancellationTests {
         #expect(session.phase == .cancelled)
     }
 }
+
+@MainActor
+struct ProofreadQuotationTests {
+
+    @Test(arguments: [
+        (#""Hello, world!""#, "Hello, world!", #""Hello, world!""#),
+        (#""teh""#, #""the""#, #""the""#),
+        ("teh", #""the""#, "the"),
+        (" \n“' teh '”\t", "the", " \n“' the '”\t"),
+        (#"""teh"""#, "the", #"""the"""#),
+        ("„teh“", #""the""#, "„the“"),
+        ("‹teh›", "the", "‹the›"),
+        (#"Fix "teh" typo."#, #"Fix "the" typo."#, #"Fix "the" typo."#),
+        (#"He said "teh""#, #"He said "the""#, #"He said "the""#),
+        ("I cant go.", "I can't go.", "I can't go."),
+        ("I cant go.", "I can’t go.", "I can’t go.")
+    ])
+    func preservesQuotes(original: String, response: String, expected: String) async throws {
+        let result = try await ProofreadSession.correctingBody(of: original) { input in
+            #expect(input == original)
+            return response
+        }
+        #expect(result == expected)
+    }
+
+    @Test(arguments: [
+        (#"He said "teh""#, #"He said "the"."#),
+        (#"Fix "teh" typo."#, "Fix the typo."),
+        ("teh", "")
+    ])
+    func rejectsUnsafeCorrections(original: String, response: String) async {
+        await #expect(throws: ProofreadSession.CorrectionError.invalidResponse) {
+            try await ProofreadSession.correctingBody(of: original) { _ in response }
+        }
+    }
+
+    @Test(arguments: ["\"", "\"\"", " \t“ ”\n", " \n\t"])
+    func emptyBodySkipsInference(original: String) async throws {
+        let result = try await ProofreadSession.correctingBody(of: original) { _ in
+            Issue.record("Unexpected model request")
+            return ""
+        }
+        #expect(result == original)
+    }
+}
