@@ -8,7 +8,7 @@ Protect the user's clipboard and selected text first. Then improve the proofread
 - [x] **2. Validate the replacement target.** Check the original app, focused field, and selection before applying a correction. If the target changed, offer Copy instead. [AppState](Notypo/Controllers/AppState.swift)
 - [x] **3. Fix cancellation.** Cancel pending work on Discard and prevent canceled requests from starting inference or publishing results. [ProofreadView](Notypo/Views/ProofreadView.swift)
 - [x] **4. Preserve quotation marks.** Distinguish model delimiters from quotes in the user's text. A live test stripped both quotes from `"Hello, world!"`. [ProofreadSession](Notypo/Controllers/ProofreadSession.swift)
-- [ ] **5. Handle whitespace-only selections.** Skip inference for blank input. A selection of three whitespace characters doubled to six in testing. [ProofreadSession](Notypo/Controllers/ProofreadSession.swift)
+- [x] **5. Handle whitespace-only selections.** Ignore blank selections before opening the panel or starting inference. Preserve surrounding whitespace on nonblank selections. [TextRewriter](Notypo/Controllers/TextRewriter.swift)
 - [ ] **6. Fix onboarding advancement.** Cancel delayed advancement when the user clicks Continue and recheck the current step and permissions before advancing. The delay can otherwise skip the Apple Intelligence check. [OnboardingViewModel](Notypo/Controllers/OnboardingViewModel.swift)
 
 ## Medium priority • Performance and usability

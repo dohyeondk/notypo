@@ -32,8 +32,9 @@ final class TextRewriter {
         let copyCount = snapshot.changeCount + 1
         guard pasteboard.changeCount == copyCount else { return nil }
         defer { restore(snapshot.items, ifUnchangedSince: copyCount) }
-        guard !Task.isCancelled else { return nil }
-        return pasteboard.string(forType: .string)
+        guard !Task.isCancelled, let text = pasteboard.string(forType: .string),
+              !text.allSatisfy(\.isWhitespace) else { return nil }
+        return text
     }
 
     func replaceSelection(
