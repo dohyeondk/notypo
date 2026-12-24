@@ -26,6 +26,10 @@ struct ProofreadView: View {
                     RetryButton {
                         session.start()
                     }
+                    if session.phase == .failed {
+                        Text("Proofreading failed. Try again.")
+                            .font(.callout)
+                    }
                 }
 
                 Spacer()
