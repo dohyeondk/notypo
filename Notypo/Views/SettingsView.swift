@@ -1,4 +1,5 @@
 import KeyboardShortcuts
+import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
@@ -28,6 +29,7 @@ struct SettingsView: View {
 // MARK: - General
 
 private struct GeneralTab: View {
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AccessibilityManager.self) private var accessibilityManager
     @Environment(LaunchManager.self) private var launchManager
 
@@ -37,7 +39,21 @@ private struct GeneralTab: View {
         Form {
             Section {
                 LabeledContent("Start Up") {
-                    Toggle("Launch at Login", isOn: $launchManager.isEnabled)
+                    VStack(alignment: .leading) {
+                        Toggle("Launch at Login", isOn: $launchManager.isEnabled)
+                            .disabled(launchManager.status == .requiresApproval)
+
+                        if launchManager.status == .requiresApproval {
+                            Button("Allow Notypo in Login Items…") {
+                                SMAppService.openSystemSettingsLoginItems()
+                            }
+                        } else if let message = launchManager.errorMessage {
+                            Text("Couldn’t change Launch at Login. \(message)")
+                                .font(.callout)
+                                .foregroundStyle(.red)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
             }
 
@@ -56,6 +72,9 @@ private struct GeneralTab: View {
         }
         .formStyle(.columns)
         .padding()
+        .onChange(of: scenePhase, initial: true) {
+            if scenePhase == .active { launchManager.refresh() }
+        }
         .task { await accessibilityManager.monitorPermission() }
     }
 }
