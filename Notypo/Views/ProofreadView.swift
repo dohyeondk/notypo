@@ -26,8 +26,10 @@ struct ProofreadView: View {
 
                 CopyButton(string: session.corrected)
 
-                ApplyButton {
-                    session.onApply?(session.corrected)
+                if case .succeeded(let corrected) = session.phase, let apply = session.onApply {
+                    ApplyButton {
+                        apply(corrected)
+                    }
                 }
             }
             .opacity(session.isProcessing ? 0 : 1)
@@ -43,6 +45,14 @@ struct ProofreadView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             TextView(string: session.attributedString)
+
+            if case .succeeded = session.phase, session.onApply == nil {
+                Label("Can’t verify the selection. Copy and paste the correction manually.", systemImage: "info.circle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 12)
+            }
 
             toolbar
                 .padding(12)
