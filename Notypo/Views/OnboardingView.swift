@@ -44,6 +44,7 @@ struct OnboardingView: View {
                 welcomeContent
             case .accessibility:
                 accessibilityContent
+                    .task { await accessibilityManager.monitorPermission() }
             case .appleIntelligence:
                 appleIntelligenceContent
             case .shortcut:

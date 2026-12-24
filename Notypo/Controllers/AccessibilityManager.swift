@@ -16,18 +16,14 @@ final class AccessibilityManager {
         }
     }
 
-    private var pollingTask: Task<Void, Never>? {
-        didSet {
-            oldValue?.cancel()
-        }
+    func refresh() {
+        isGranted = AXIsProcessTrusted()
     }
 
-    func startMonitoring() {
-        pollingTask = Task {
-            while !Task.isCancelled {
-                isGranted = AXIsProcessTrusted()
-                try? await Task.sleep(for: .seconds(1))
-            }
+    func monitorPermission() async {
+        while !Task.isCancelled {
+            refresh()
+            try? await Task.sleep(for: .seconds(1))
         }
     }
 

@@ -56,6 +56,7 @@ private struct GeneralTab: View {
         }
         .formStyle(.columns)
         .padding()
+        .task { await accessibilityManager.monitorPermission() }
     }
 }
 

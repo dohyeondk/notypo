@@ -19,13 +19,6 @@ final class AppState {
     }
 
     init() {
-        start()
-    }
-
-    private func start() {
-        AccessibilityManager.shared.startMonitoring()
-        ProofreadService.shared.startMonitoring()
-
         KeyboardShortcuts.onKeyDown(for: .hotkey) { [weak self] in
             guard let self else { return }
             Task { @MainActor in await self.handleHotkey() }
@@ -33,7 +26,8 @@ final class AppState {
     }
 
     func handleHotkey() async {
-        guard ProofreadService.shared.availability == .available else { return }
+        AccessibilityManager.shared.refresh()
+        guard !needsOnboarding else { return }
         let target = ReplacementTarget.current()
         guard let text = await TextRewriter.shared.readSelection() else { return }
 
