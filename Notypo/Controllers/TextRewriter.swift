@@ -29,7 +29,6 @@ final class TextRewriter {
         sendCommand(.copy)
         await waitForCommand()
 
-        // No change means Copy failed. Multiple changes may include a newer user copy.
         let copyCount = snapshot.changeCount + 1
         guard pasteboard.changeCount == copyCount else { return nil }
         defer { restore(snapshot.items, ifUnchangedSince: copyCount) }
@@ -42,7 +41,6 @@ final class TextRewriter {
         isUsingPasteboard = true
         defer { isUsingPasteboard = false }
 
-        // The user may have copied something else while reviewing the correction.
         guard let snapshot = snapshotItems() else { return }
 
         let pasteCount = pasteboard.prepareForNewContents(with: .currentHostOnly)
@@ -53,8 +51,6 @@ final class TextRewriter {
         await waitForCommand()
     }
 
-    // Items returned by AppKit become invalid when the pasteboard changes ownership.
-    // Materialize every representation before sending Copy or clearing the pasteboard.
     private func snapshotItems() -> (changeCount: Int, items: [NSPasteboardItem])? {
         let count = pasteboard.changeCount
         guard let items = pasteboard.pasteboardItems else { return nil }
@@ -79,7 +75,6 @@ final class TextRewriter {
     }
 
     private func waitForCommand() async {
-        // Once posted, the keystroke still needs time to reach the other app even if our task is canceled.
         await withCheckedContinuation { continuation in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 continuation.resume()
