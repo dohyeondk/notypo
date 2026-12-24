@@ -6,17 +6,49 @@ enum DiffSegment: Equatable {
     case deleted(String)
     case added(String)
 
+    @concurrent
+    static func preview(original: String, corrected: String) async -> AttributedString {
+        attributedString(from: wordDiff(original: original, corrected: corrected))
+    }
+
     static func wordDiff(original: String, corrected: String) -> [DiffSegment] {
         let oldWords = original.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        guard original != corrected else { return oldWords.map(DiffSegment.unchanged) }
         let newWords = corrected.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
 
+        let limit = min(oldWords.count, newWords.count)
+        var prefix = 0
+        while prefix < limit && oldWords[prefix] == newWords[prefix] {
+            prefix += 1
+        }
+        var suffix = 0
+        while suffix < limit - prefix,
+              oldWords[oldWords.count - suffix - 1] == newWords[newWords.count - suffix - 1] {
+            suffix += 1
+        }
+
+        let middle = changes(
+            from: Array(oldWords.dropFirst(prefix).dropLast(suffix)),
+            to: Array(newWords.dropFirst(prefix).dropLast(suffix))
+        )
+        return oldWords.prefix(prefix).map(DiffSegment.unchanged) + middle
+            + oldWords.suffix(suffix).map(DiffSegment.unchanged)
+    }
+
+    private static func changes(from oldWords: [String], to newWords: [String]) -> [DiffSegment] {
         let oldCount = oldWords.count
         let newCount = newWords.count
+        if oldCount == 0 { return newWords.map(DiffSegment.added) }
+        if newCount == 0 { return oldWords.map(DiffSegment.deleted) }
 
-        // LCS table
+        let maxCells = 1_000_000
+        guard oldCount + 1 <= maxCells / (newCount + 1) else {
+            return [.deleted(oldWords.joined(separator: " ")), .added(newWords.joined(separator: " "))]
+        }
+
         var lcs = [[Int]](repeating: [Int](repeating: 0, count: newCount + 1), count: oldCount + 1)
-        for row in 1...max(oldCount, 1) where row <= oldCount {
-            for col in 1...max(newCount, 1) where col <= newCount {
+        for row in 1...oldCount {
+            for col in 1...newCount {
                 if oldWords[row - 1] == newWords[col - 1] {
                     lcs[row][col] = lcs[row - 1][col - 1] + 1
                 } else {
@@ -25,7 +57,6 @@ enum DiffSegment: Equatable {
             }
         }
 
-        // Backtrack
         var segments: [DiffSegment] = []
         var row = oldCount, col = newCount
         while row > 0 || col > 0 {

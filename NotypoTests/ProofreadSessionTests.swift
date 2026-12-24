@@ -1,3 +1,4 @@
+import Foundation
 import FoundationModels
 import Testing
 @testable import Notypo
@@ -30,7 +31,7 @@ struct ProofreadSessionTests {
 }
 
 @MainActor
-struct ProofreadCancellationTests {
+struct ProofreadSessionLifecycleTests {
 
     private final class StubSession: ProofreadSession {
         var calls = 0
@@ -40,6 +41,25 @@ struct ProofreadCancellationTests {
             calls += 1
             return try response(self)
         }
+    }
+
+    @Test func retryClearsPreviousDiff() async {
+        let session = StubSession(originalText: "original")
+        let original = AttributedString("original")
+        #expect(session.attributedString == original)
+
+        session.start()
+        await session.task?.value
+        #expect(session.attributedString == DiffSegment.attributedString(from: [
+            .deleted("original"), .added("corrected")
+        ]))
+
+        session.response = { $0.originalText }
+        session.start()
+        #expect(session.attributedString == original)
+        await session.task?.value
+        #expect(session.isPerfect)
+        #expect(session.attributedString == original)
     }
 
     @Test func discardDuringDelaySkipsInference() async {

@@ -30,21 +30,22 @@ class ProofreadSession: Identifiable {
         if case .succeeded(let corrected) = phase { corrected } else { originalText }
     }
 
-    var attributedString: AttributedString {
-        let segments = DiffSegment.wordDiff(original: originalText, corrected: corrected)
-        return DiffSegment.attributedString(from: segments)
-    }
+    private let originalPreview: AttributedString
+    private var diff: AttributedString?
+    var attributedString: AttributedString { diff ?? originalPreview }
 
     var onDismiss: (() -> Void)?
     var onApply: ((String) async -> Void)?
 
     init(originalText: String) {
         self.originalText = originalText
+        originalPreview = AttributedString(originalText)
     }
 
     func start(after delay: Duration = .zero) {
         guard phase != .processing, phase != .cancelled else { return }
 
+        diff = nil
         phase = .processing
         task = Task {
             do {
@@ -55,6 +56,11 @@ class ProofreadSession: Identifiable {
                 let toneGuide = ProofreadService.shared.toneGuide
                 let corrected = try await proofread(text: originalText, toneGuide: toneGuide)
                 try Task.checkCancellation()
+                if corrected != originalText {
+                    let preview = await DiffSegment.preview(original: originalText, corrected: corrected)
+                    try Task.checkCancellation()
+                    diff = preview
+                }
                 phase = .succeeded(corrected: corrected)
             } catch {
                 if !Task.isCancelled { phase = .failed }
@@ -64,6 +70,7 @@ class ProofreadSession: Identifiable {
 
     func cancel() {
         task?.cancel()
+        diff = nil
         phase = .cancelled
     }
 

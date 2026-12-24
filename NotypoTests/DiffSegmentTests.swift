@@ -8,6 +8,24 @@ struct DiffSegmentTests {
         #expect(segments == [.unchanged("hello"), .unchanged("world")])
     }
 
+    @Test func singleEditInLongSelection() {
+        let words = Array(repeating: "same", count: 2_000)
+        let context = words.joined(separator: " ")
+        let segments = DiffSegment.wordDiff(
+            original: "\(context) teh \(context)",
+            corrected: "\(context) the \(context)"
+        )
+        let unchanged = words.map(DiffSegment.unchanged)
+        #expect(segments == unchanged + [.deleted("teh"), .added("the")] + unchanged)
+    }
+
+    @Test func oversizedReplacementKeepsSharedEnds() {
+        let before = Array(repeating: "old", count: 2_000).joined(separator: " ")
+        let after = Array(repeating: "new", count: 2_000).joined(separator: " ")
+        let segments = DiffSegment.wordDiff(original: "a \(before) b", corrected: "a \(after) b")
+        #expect(segments == [.unchanged("a"), .deleted(before), .added(after), .unchanged("b")])
+    }
+
     @Test func singleTypoFix() {
         let segments = DiffSegment.wordDiff(original: "teh quick fox", corrected: "the quick fox")
         #expect(segments == [.deleted("teh"), .added("the"), .unchanged("quick"), .unchanged("fox")])

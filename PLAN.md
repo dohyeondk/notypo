@@ -13,7 +13,7 @@ Protect the user's clipboard and selected text first. Then improve the proofread
 
 ## Medium priority • Performance and usability
 
-- [ ] **7. Optimize diffs.** Skip identical inputs, cache results, and bound the time and memory spent on the quadratic longest common subsequence table on the main actor. [DiffSegment](Notypo/Model/DiffSegment.swift)
+- [x] **7. Optimize diffs.** Skip identical inputs, cache results, and bound the time and memory spent on the quadratic longest common subsequence table on the main actor. [DiffSegment](Notypo/Model/DiffSegment.swift)
 - [ ] **8. Improve multilingual diffs.** Handle newlines, tabs, punctuation, and languages without space-separated words. [DiffSegment](Notypo/Model/DiffSegment.swift)
 - [ ] **9. Support long selections.** Allow scrolling past 20 lines and explain model context limits. [ProofreadView](Notypo/Views/ProofreadView.swift)
 - [ ] **10. Explain failures.** Show an actionable message and disable Apply when inference fails. [ProofreadSession](Notypo/Controllers/ProofreadSession.swift)
