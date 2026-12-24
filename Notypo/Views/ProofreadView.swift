@@ -19,7 +19,7 @@ struct ProofreadView: View {
 
             Group {
                 RetryButton {
-                    Task { await session.run() }
+                    session.start()
                 }
 
                 Spacer()
@@ -62,9 +62,10 @@ struct ProofreadView: View {
                 .strokeBorder(.quaternary, lineWidth: 1)
         )
         .frame(width: 520)
-        .task {
-            try? await Task.sleep(for: .seconds(0.5))
-            await session.run()
+        .onAppear {
+            if session.phase == .ready {
+                session.start(after: .milliseconds(500))
+            }
         }
     }
 }

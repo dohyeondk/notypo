@@ -10,7 +10,9 @@ final class AppState {
         !AccessibilityManager.shared.isGranted || ProofreadService.shared.availability != .available
     }
 
-    private(set) var currentSession: ProofreadSession?
+    private(set) var currentSession: ProofreadSession? {
+        didSet { oldValue?.cancel() }
+    }
 
     var isRunning: Bool {
         currentSession?.isProcessing == true
