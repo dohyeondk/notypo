@@ -26,15 +26,25 @@ final class TextRewriter {
 
         guard let snapshot = snapshotItems() else { return nil }
 
-        sendCommand(.copy)
-        await waitForCommand()
-
         let copyCount = snapshot.changeCount + 1
-        guard pasteboard.changeCount == copyCount else { return nil }
+        sendCommand(.copy)
         defer { restore(snapshot.items, ifUnchangedSince: copyCount) }
-        guard !Task.isCancelled, let text = pasteboard.string(forType: .string),
+
+        guard let text = await waitForCopiedText(changeCount: copyCount),
+              !Task.isCancelled, pasteboard.changeCount == copyCount,
               !text.allSatisfy(\.isWhitespace) else { return nil }
         return text
+    }
+
+    private func waitForCopiedText(changeCount: Int) async -> String? {
+        let deadline = ContinuousClock.now + .milliseconds(100)
+        while true {
+            let count = pasteboard.changeCount
+            guard count <= changeCount else { return nil }
+            if count == changeCount, let text = pasteboard.string(forType: .string) { return text }
+            guard ContinuousClock.now < deadline else { return nil }
+            await waitForClipboard(.milliseconds(5))
+        }
     }
 
     func replaceSelection(
@@ -54,7 +64,7 @@ final class TextRewriter {
         guard pasteboard.setString(text, forType: .string), pasteboard.changeCount == pasteCount else { return false }
 
         sendCommand(.paste(target.processID))
-        await waitForCommand()
+        await waitForClipboard(.milliseconds(100))
         return true
     }
 
@@ -81,9 +91,9 @@ final class TextRewriter {
         }
     }
 
-    private func waitForCommand() async {
+    private func waitForClipboard(_ delay: DispatchTimeInterval) async {
         await withCheckedContinuation { continuation in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                 continuation.resume()
             }
         }

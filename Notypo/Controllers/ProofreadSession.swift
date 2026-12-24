@@ -55,16 +55,13 @@ class ProofreadSession: Identifiable {
         originalPreview = AttributedString(originalText)
     }
 
-    func start(after delay: Duration = .zero) {
+    func start() {
         guard phase != .processing, phase != .cancelled else { return }
 
         diff = nil
         phase = .processing
         task = Task {
             do {
-                if delay > .zero {
-                    try await Task.sleep(for: delay)
-                }
                 try Task.checkCancellation()
                 let toneGuide = ProofreadService.shared.toneGuide
                 let corrected = try await proofread(text: originalText, toneGuide: toneGuide)
