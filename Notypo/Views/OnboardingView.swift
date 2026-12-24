@@ -11,6 +11,8 @@ struct OnboardingView: View {
     var onComplete: () -> Void
 
     var body: some View {
+        let autoAdvanceStep = viewModel.autoAdvanceStep
+
         VStack(spacing: 0) {
             stepContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -27,15 +29,11 @@ struct OnboardingView: View {
                 .strokeBorder(.quaternary, lineWidth: 1)
         )
         .frame(width: 480, height: 380)
-        .onChange(of: accessibilityManager.isGranted) {
-            if accessibilityManager.isGranted, viewModel.step == .accessibility {
-                viewModel.advanceAfterDelay()
-            }
-        }
-        .onChange(of: proofreadService.availability) {
-            if proofreadService.availability == .available, viewModel.step == .appleIntelligence {
-                viewModel.advanceAfterDelay()
-            }
+        .task(id: autoAdvanceStep) {
+            guard let step = autoAdvanceStep else { return }
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            viewModel.advance(from: step)
         }
     }
 
@@ -68,8 +66,8 @@ struct OnboardingView: View {
                 }
                 .buttonStyle(.glassProminent)
             } else {
-                Button("Continue") {
-                    viewModel.advance()
+                Button("Continue") { [step = viewModel.step] in
+                    viewModel.advance(from: step)
                 }
                 .buttonStyle(.glassProminent)
                 .disabled(!viewModel.canAdvance)

@@ -10,43 +10,41 @@ final class OnboardingViewModel {
         case appleIntelligence
         case shortcut
         case ready
+
+        @MainActor
+        var isReady: Bool {
+            switch self {
+            case .accessibility:
+                AccessibilityManager.shared.isGranted
+            case .appleIntelligence:
+                ProofreadService.shared.availability == .available
+            case .welcome, .shortcut, .ready:
+                true
+            }
+        }
     }
 
+    private static let requirements: [Step] = [.accessibility, .appleIntelligence]
+    private let isReady: (Step) -> Bool
+
     let steps: [Step]
-    var currentStep = 0
+    private(set) var currentStep = 0
 
     var step: Step { steps[currentStep] }
     var isLastStep: Bool { step == .ready }
-
-    var canAdvance: Bool {
-        switch step {
-        case .welcome, .shortcut, .ready:
-            true
-        case .accessibility:
-            AccessibilityManager.shared.isGranted
-        case .appleIntelligence:
-            ProofreadService.shared.availability == .available
-        }
+    var canAdvance: Bool { isReady(step) }
+    var autoAdvanceStep: Step? {
+        Self.requirements.contains(step) && canAdvance ? step : nil
     }
 
-    init() {
-        var result: [Step] = [.welcome]
-        if !AccessibilityManager.shared.isGranted { result.append(.accessibility) }
-        if ProofreadService.shared.availability != .available { result.append(.appleIntelligence) }
-        result.append(.shortcut)
-        result.append(.ready)
-        steps = result
+    init(isReady: @escaping (Step) -> Bool = { $0.isReady }) {
+        self.isReady = isReady
+        let pending = Self.requirements.filter { !isReady($0) }
+        steps = [.welcome] + pending + [.shortcut, .ready]
     }
 
-    func advance() {
-        guard currentStep < steps.count - 1 else { return }
+    func advance(from expectedStep: Step) {
+        guard step == expectedStep, canAdvance, !isLastStep else { return }
         currentStep += 1
-    }
-
-    func advanceAfterDelay() {
-        Task {
-            try? await Task.sleep(for: .seconds(2))
-            advance()
-        }
     }
 }
