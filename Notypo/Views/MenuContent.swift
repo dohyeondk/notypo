@@ -8,6 +8,7 @@ struct MenuContent: View {
             Task { await appState.handleHotkey() }
         }
         .globalKeyboardShortcut(.hotkey)
+        .disabled(!appState.canStartProofreading)
 
         Divider()
 
