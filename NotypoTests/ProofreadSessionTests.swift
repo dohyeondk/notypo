@@ -66,8 +66,19 @@ struct ProofreadSessionLifecycleTests {
     }
     #endif
 
-    @Test func invalidResponseIsNotAContextLimit() {
-        #expect(ProofreadSession.Phase.failure(for: ProofreadSession.CorrectionError.invalidResponse) == .failed)
+    @Test func failedRetryClearsCorrection() async {
+        let session = StubSession(originalText: "original")
+        session.start()
+        await session.task?.value
+        #expect(session.corrected == "corrected")
+
+        session.response = { _ in throw ProofreadSession.CorrectionError.invalidResponse }
+        session.start()
+        await session.task?.value
+
+        #expect(session.phase == .failed)
+        #expect(session.corrected == session.originalText)
+        #expect(session.attributedString == AttributedString("original"))
     }
 
     @Test func retryClearsPreviousDiff() async {
