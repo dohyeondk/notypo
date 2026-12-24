@@ -2,13 +2,28 @@
 
 ## Setup
 
-1. Requires **macOS 26+**, **Xcode 26+**, and **Apple Intelligence** enabled in System Settings
+1. Use **macOS 26+** and **Xcode 26+**. Enable **Apple Intelligence** in System Settings to proofread text or run the live evaluation.
 2. Clone the repo and open `Notypo.xcodeproj` — dependencies resolve automatically
 3. Build and run (`Cmd+R`), then grant Accessibility permission when prompted
 
 ### Code signing
 
 You don't need signing certificates to develop locally. In the Notypo target's **Signing & Capabilities** tab, set **Signing Certificate** to **Sign to Run Locally**.
+
+## Tests
+
+Run the unit tests with `Cmd+U`. The default suite and CI skip the live Apple Intelligence evaluation.
+
+To run only the live evaluation, use the following command from the repository root. It uses the same unsigned build as CI and skips package plug-in validation, so run it only on a trusted checkout.
+
+```sh
+TEST_RUNNER_NOTYPO_LIVE_TESTS=1 xcodebuild test \
+  -project Notypo.xcodeproj -scheme Notypo -destination 'platform=macOS' \
+  -only-testing:NotypoTests/LiveProofreadTests \
+  -skipPackagePluginValidation CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=NO
+```
+
+The evaluation checks that at least 90 of 100 responses preserve the word “Proofread” exactly. It skips if the model is unavailable.
 
 ## Code Style
 
