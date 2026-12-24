@@ -3,43 +3,94 @@ import AppKit
 @MainActor
 final class TextRewriter {
 
-    static let shared = TextRewriter()
+    static let shared = TextRewriter(pasteboard: .general, sendCommand: simulateCommand)
 
-    private let pasteboard = NSPasteboard.general
-    private let delay: UInt64 = 100_000_000 // 100ms in nanoseconds
+    enum Command: CGKeyCode {
+        case copy = 0x08
+        case paste = 0x09
+    }
+
+    private let pasteboard: NSPasteboard
+    private let sendCommand: @MainActor (Command) -> Void
+    private var isUsingPasteboard = false
+
+    init(pasteboard: NSPasteboard, sendCommand: @escaping @MainActor (Command) -> Void) {
+        self.pasteboard = pasteboard
+        self.sendCommand = sendCommand
+    }
 
     func readSelection() async -> String? {
-        let previousChangeCount = pasteboard.changeCount
+        guard !isUsingPasteboard, !Task.isCancelled else { return nil }
+        isUsingPasteboard = true
+        defer { isUsingPasteboard = false }
 
-        simulateKeyPress(key: 0x08, flags: .maskCommand) // ⌘C
-        try? await Task.sleep(nanoseconds: delay)
+        guard let snapshot = snapshotItems() else { return nil }
 
-        guard pasteboard.changeCount != previousChangeCount,
-              let text = pasteboard.string(forType: .string)
-        else {
-            return nil
-        }
+        sendCommand(.copy)
+        await waitForCommand()
 
-        return text
+        let copyCount = snapshot.changeCount + 1
+        guard pasteboard.changeCount == copyCount else { return nil }
+        defer { restore(snapshot.items, ifUnchangedSince: copyCount) }
+        guard !Task.isCancelled else { return nil }
+        return pasteboard.string(forType: .string)
     }
 
     func replaceSelection(with text: String) async {
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        guard !isUsingPasteboard, !Task.isCancelled else { return }
+        isUsingPasteboard = true
+        defer { isUsingPasteboard = false }
 
-        simulateKeyPress(key: 0x09, flags: .maskCommand) // ⌘V
-        try? await Task.sleep(nanoseconds: delay)
+        guard let snapshot = snapshotItems() else { return }
+
+        let pasteCount = pasteboard.prepareForNewContents(with: .currentHostOnly)
+        defer { restore(snapshot.items, ifUnchangedSince: pasteCount) }
+        guard pasteboard.setString(text, forType: .string), pasteboard.changeCount == pasteCount else { return }
+
+        sendCommand(.paste)
+        await waitForCommand()
     }
 
-    private func simulateKeyPress(key: CGKeyCode, flags: CGEventFlags) {
+    private func snapshotItems() -> (changeCount: Int, items: [NSPasteboardItem])? {
+        let count = pasteboard.changeCount
+        guard let items = pasteboard.pasteboardItems else { return nil }
+        var snapshot: [NSPasteboardItem] = []
+        for item in items {
+            let clone = NSPasteboardItem()
+            for type in item.types {
+                guard let data = item.data(forType: type), clone.setData(data, forType: type) else { return nil }
+            }
+            snapshot.append(clone)
+        }
+        guard pasteboard.changeCount == count else { return nil }
+        return (count, snapshot)
+    }
+
+    private func restore(_ snapshot: [NSPasteboardItem], ifUnchangedSince count: Int) {
+        guard pasteboard.changeCount == count else { return }
+        pasteboard.clearContents()
+        if !snapshot.isEmpty {
+            pasteboard.writeObjects(snapshot)
+        }
+    }
+
+    private func waitForCommand() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                continuation.resume()
+            }
+        }
+    }
+
+    private static func simulateCommand(_ command: Command) {
         let source = CGEventSource(stateID: .hidSystemState)
 
-        let keyDown = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)
-        keyDown?.flags = flags
+        let keyDown = CGEvent(keyboardEventSource: source, virtualKey: command.rawValue, keyDown: true)
+        keyDown?.flags = .maskCommand
         keyDown?.post(tap: .cghidEventTap)
 
-        let keyUp = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)
-        keyUp?.flags = flags
+        let keyUp = CGEvent(keyboardEventSource: source, virtualKey: command.rawValue, keyDown: false)
+        keyUp?.flags = .maskCommand
         keyUp?.post(tap: .cghidEventTap)
     }
 }

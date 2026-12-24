@@ -1,0 +1,149 @@
+import AppKit
+import Testing
+@testable import Notypo
+
+@MainActor
+struct TextRewriterTests {
+
+    @Test func readingRestoresAllItemsAndFormatsBeforeReview() async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let first = NSPasteboardItem()
+        let second = NSPasteboardItem()
+        let custom = NSPasteboard.PasteboardType("com.example.custom")
+        let bytes = Data([0, 1, 2, 255])
+        first.setString("original", forType: .string)
+        first.setData(bytes, forType: custom)
+        second.setString("second", forType: .string)
+        try #require(board.writeObjects([first, second]))
+
+        let rewriter = TextRewriter(pasteboard: board) { command in
+            #expect(command == .copy)
+            board.clearContents()
+            board.setString("selected", forType: .string)
+        }
+
+        let selection = await rewriter.readSelection()
+        #expect(selection == "selected")
+        let items = try #require(board.pasteboardItems)
+        #expect(items.map { $0.string(forType: .string) } == ["original", "second"])
+        #expect(items.first?.data(forType: custom) == bytes)
+    }
+
+    @Test func applyRestoresWhatWasCopiedDuringReview() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        var pastedText: String?
+        let rewriter = TextRewriter(pasteboard: board) { command in
+            switch command {
+            case .copy:
+                board.clearContents()
+                board.setString("tyop", forType: .string)
+            case .paste:
+                pastedText = board.string(forType: .string)
+            }
+        }
+
+        let selection = await rewriter.readSelection()
+        #expect(selection == "tyop")
+        #expect(board.pasteboardItems?.isEmpty == true)
+        board.clearContents()
+        board.setString("copied during review", forType: .string)
+        await rewriter.replaceSelection(with: "typo")
+        #expect(pastedText == "typo")
+        #expect(board.string(forType: .string) == "copied during review")
+    }
+
+    @Test func cancellationAfterPostingCopyStillRestoresClipboard() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("original", forType: .string)
+        let rewriter = TextRewriter(pasteboard: board) { _ in
+            withUnsafeCurrentTask { $0?.cancel() }
+            DispatchQueue.main.async {
+                board.clearContents()
+                board.setString("selected", forType: .string)
+            }
+        }
+
+        let request = Task { await rewriter.readSelection() }
+        let selection = await request.value
+        #expect(request.isCancelled)
+        #expect(selection == nil)
+        #expect(board.string(forType: .string) == "original")
+    }
+
+    @Test func overlappingRequestsCannotCaptureTemporaryClipboardContents() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("original", forType: .string)
+        var commands: [TextRewriter.Command] = []
+        let rewriter = TextRewriter(pasteboard: board) { command in
+            commands.append(command)
+            board.clearContents()
+            board.setString("selected", forType: .string)
+        }
+
+        async let first = rewriter.readSelection()
+        async let second = rewriter.readSelection()
+        let results = await [first, second]
+        #expect(results.compactMap { $0 } == ["selected"])
+        #expect(commands == [.copy])
+        #expect(board.string(forType: .string) == "original")
+    }
+
+    @Test func failedCopyLeavesClipboardUntouched() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("original", forType: .string)
+        let count = board.changeCount
+        let rewriter = TextRewriter(pasteboard: board) { _ in }
+
+        let selection = await rewriter.readSelection()
+        #expect(selection == nil)
+        #expect(board.changeCount == count)
+        #expect(board.string(forType: .string) == "original")
+    }
+
+    @Test func nonTextCopyRestoresClipboard() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("original", forType: .string)
+        let rewriter = TextRewriter(pasteboard: board) { _ in
+            board.clearContents()
+            board.setData(Data([1, 2]), forType: .init("com.example.custom"))
+        }
+
+        let selection = await rewriter.readSelection()
+        #expect(selection == nil)
+        #expect(board.string(forType: .string) == "original")
+    }
+
+    @Test func newerCopyWinsDuringSelectionCapture() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let rewriter = TextRewriter(pasteboard: board) { _ in
+            board.clearContents()
+            board.setString("selected", forType: .string)
+            board.clearContents()
+            board.setString("new copy", forType: .string)
+        }
+
+        let selection = await rewriter.readSelection()
+        #expect(selection == nil)
+        #expect(board.string(forType: .string) == "new copy")
+    }
+
+    @Test func newerCopyWinsDuringPaste() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("original", forType: .string)
+        let rewriter = TextRewriter(pasteboard: board) { _ in
+            board.clearContents()
+            board.setString("new copy", forType: .string)
+        }
+
+        await rewriter.replaceSelection(with: "corrected")
+        #expect(board.string(forType: .string) == "new copy")
+    }
+}
