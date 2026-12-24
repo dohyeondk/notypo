@@ -100,16 +100,6 @@ struct ProofreadCancellationTests {
 @MainActor
 struct ProofreadQuotationTests {
 
-    private final class StubSession: ProofreadSession {
-        var response = ""
-        var requestedText: String?
-
-        override func requestCorrection(text: String, toneGuide: String) async throws -> String {
-            requestedText = text
-            return response
-        }
-    }
-
     @Test(arguments: [
         (#""Hello, world!""#, "Hello, world!", "Hello, world!", #""Hello, world!""#),
         (#""teh""#, "teh", #""the""#, #""the""#),
@@ -119,22 +109,19 @@ struct ProofreadQuotationTests {
         (#"Fix "teh" typo."#, #"Fix "teh" typo."#, #"Fix "the" typo."#, #"Fix "the" typo."#)
     ])
     func preservesQuotes(original: String, body: String, response: String, expected: String) async {
-        let session = StubSession(originalText: original)
-        session.response = response
-        session.start()
-        await session.task?.value
-
-        #expect(session.requestedText == body)
-        #expect(session.phase == .succeeded(corrected: expected))
+        let result = await ProofreadSession.correctingBody(of: original) { input in
+            #expect(input == body)
+            return response
+        }
+        #expect(result == expected)
     }
 
-    @Test(arguments: ["\"", "\"\"", " \t“ ”\n"])
-    func quotesWithoutTextSkipInference(original: String) async {
-        let session = StubSession(originalText: original)
-        session.start()
-        await session.task?.value
-
-        #expect(session.requestedText == nil)
-        #expect(session.isPerfect)
+    @Test(arguments: ["\"", "\"\"", " \t“ ”\n", " \n\t"])
+    func emptyBodySkipsInference(original: String) async {
+        let result = await ProofreadSession.correctingBody(of: original) { _ in
+            Issue.record("Unexpected model request")
+            return ""
+        }
+        #expect(result == original)
     }
 }

@@ -67,31 +67,7 @@ class ProofreadSession: Identifiable {
         phase = .cancelled
     }
 
-    private static let quotePairs: [Character: Character] = [
-        "\"": "\"", "'": "'", "“": "”", "‘": "’", "«": "»", "「": "」", "『": "』"
-    ]
-
     func proofread(text: String, toneGuide: String) async throws -> String {
-        var body = text[...]
-        while let first = body.first, let last = body.last {
-            if first.isWhitespace {
-                body.removeFirst()
-            } else if last.isWhitespace {
-                body.removeLast()
-            } else if Self.quotePairs[first] == last {
-                body = body.dropFirst().dropLast()
-            } else {
-                break
-            }
-        }
-        guard !body.isEmpty else { return text }
-
-        let response = try await requestCorrection(text: String(body), toneGuide: toneGuide)
-        let corrected = stripOuterDelimiterQuotes(from: response)
-        return text[..<body.startIndex] + corrected + text[body.endIndex...]
-    }
-
-    func requestCorrection(text: String, toneGuide: String) async throws -> String {
         var systemPrompt = """
             You are a proofreading assistant. \
             Fix typos, spelling errors, and grammar mistakes in the user's text. \
@@ -109,16 +85,33 @@ class ProofreadSession: Identifiable {
             systemPrompt += "\nTone guide: \(toneGuide)"
         }
 
-        let session = LanguageModelSession { systemPrompt }
-        let response = try await session.respond(to: "\"\(text)\"")
-        return response.content
+        return try await Self.correctingBody(of: text) { body in
+            let session = LanguageModelSession { systemPrompt }
+            return try await session.respond(to: "\"\(body)\"").content
+        }
     }
 
-    private func stripOuterDelimiterQuotes(from text: String) -> String {
-        guard text.count >= 2, text.first == "\"", text.last == "\"" else {
-            return text
-        }
+    private static let quotePairs: [Character: Character] = [
+        "\"": "\"", "'": "'", "“": "”", "‘": "’", "«": "»", "「": "」", "『": "』"
+    ]
 
-        return String(text.dropFirst().dropLast())
+    static func correctingBody(
+        of text: String,
+        using correct: (Substring) async throws -> String
+    ) async rethrows -> String {
+        var body = text[...]
+        while !body.isEmpty {
+            while body.first?.isWhitespace == true { body.removeFirst() }
+            while body.last?.isWhitespace == true { body.removeLast() }
+            guard let first = body.first, quotePairs[first] == body.last else { break }
+            body = body.dropFirst().dropLast()
+        }
+        guard !body.isEmpty else { return text }
+
+        var corrected = try await correct(body)
+        if corrected.count >= 2, corrected.first == "\"", corrected.last == "\"" {
+            corrected = String(corrected.dropFirst().dropLast())
+        }
+        return text[..<body.startIndex] + corrected + text[body.endIndex...]
     }
 }
