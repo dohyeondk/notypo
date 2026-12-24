@@ -12,9 +12,11 @@ enum DiffSegment: Equatable {
     }
 
     static func wordDiff(original: String, corrected: String) -> [DiffSegment] {
-        let oldWords = original.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
-        guard original != corrected else { return oldWords.map(DiffSegment.unchanged) }
-        let newWords = corrected.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        guard original != corrected else { return original.isEmpty ? [] : [.unchanged(original)] }
+
+        let boundary = (/\b/).wordBoundaryKind(.default)
+        let oldWords = original.split(separator: boundary)
+        let newWords = corrected.split(separator: boundary)
 
         let limit = min(oldWords.count, newWords.count)
         var prefix = 0
@@ -27,12 +29,18 @@ enum DiffSegment: Equatable {
             suffix += 1
         }
 
-        let middle = changes(
-            from: Array(oldWords.dropFirst(prefix).dropLast(suffix)),
-            to: Array(newWords.dropFirst(prefix).dropLast(suffix))
+        var segments: [DiffSegment] = []
+        if prefix > 0 {
+            segments.append(.unchanged(oldWords.prefix(prefix).joined()))
+        }
+        segments += changes(
+            from: oldWords.dropFirst(prefix).dropLast(suffix).map(String.init),
+            to: newWords.dropFirst(prefix).dropLast(suffix).map(String.init)
         )
-        return oldWords.prefix(prefix).map(DiffSegment.unchanged) + middle
-            + oldWords.suffix(suffix).map(DiffSegment.unchanged)
+        if suffix > 0 {
+            segments.append(.unchanged(oldWords.suffix(suffix).joined()))
+        }
+        return segments
     }
 
     private static func changes(from oldWords: [String], to newWords: [String]) -> [DiffSegment] {
@@ -43,7 +51,7 @@ enum DiffSegment: Equatable {
 
         let maxCells = 1_000_000
         guard oldCount + 1 <= maxCells / (newCount + 1) else {
-            return [.deleted(oldWords.joined(separator: " ")), .added(newWords.joined(separator: " "))]
+            return [.deleted(oldWords.joined()), .added(newWords.joined())]
         }
 
         var lcs = [[Int]](repeating: [Int](repeating: 0, count: newCount + 1), count: oldCount + 1)
@@ -79,15 +87,15 @@ enum DiffSegment: Equatable {
         var result = AttributedString()
         for segment in segments {
             switch segment {
-            case .unchanged(let word):
-                result.append(AttributedString(word + " "))
-            case .deleted(let word):
-                var attr = AttributedString(word + " ")
+            case .unchanged(let text):
+                result.append(AttributedString(text))
+            case .deleted(let text):
+                var attr = AttributedString(text)
                 attr.strikethroughStyle = .single
                 attr.foregroundColor = .pink
                 result.append(attr)
-            case .added(let word):
-                var attr = AttributedString(word + " ")
+            case .added(let text):
+                var attr = AttributedString(text)
                 attr.foregroundColor = .mint
                 result.append(attr)
             }
