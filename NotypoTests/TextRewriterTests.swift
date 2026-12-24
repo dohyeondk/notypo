@@ -27,17 +27,33 @@ struct TextRewriterTests {
         second.setString("second", forType: .string)
         try #require(board.writeObjects([first, second]))
 
+        let paddedText = "\tselected text \n"
         let rewriter = TextRewriter(pasteboard: board) { command in
             #expect(command == .copy)
             board.clearContents()
-            board.setString("selected", forType: .string)
+            board.setString(paddedText, forType: .string)
         }
 
         let selection = await rewriter.readSelection()
-        #expect(selection == "selected")
+        #expect(selection == paddedText)
         let items = try #require(board.pasteboardItems)
         #expect(items.map { $0.string(forType: .string) } == ["original", "second"])
         #expect(items.first?.data(forType: custom) == bytes)
+    }
+
+    @Test(arguments: ["", " ", " \n\t", "\r\n", "\u{00A0}\u{3000}"])
+    func blankSelectionRestoresClipboard(text: String) async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("original", forType: .string)
+        let rewriter = TextRewriter(pasteboard: board) { _ in
+            board.clearContents()
+            board.setString(text, forType: .string)
+        }
+
+        let selection = await rewriter.readSelection()
+        #expect(selection == nil)
+        #expect(board.string(forType: .string) == "original")
     }
 
     @Test func applyRestoresWhatWasCopiedDuringReview() async {
