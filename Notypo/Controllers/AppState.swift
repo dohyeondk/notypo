@@ -10,12 +10,17 @@ final class AppState {
         !AccessibilityManager.shared.isGranted || ProofreadService.shared.availability != .available
     }
 
+    private var isReadingSelection = false
     private(set) var currentSession: ProofreadSession? {
         didSet { oldValue?.cancel() }
     }
 
+    var canStartProofreading: Bool {
+        !isReadingSelection && currentSession == nil
+    }
+
     var isRunning: Bool {
-        currentSession?.isProcessing == true
+        isReadingSelection || currentSession?.isProcessing == true
     }
 
     init() {
@@ -26,8 +31,12 @@ final class AppState {
     }
 
     func handleHotkey() async {
+        guard canStartProofreading else { return }
         AccessibilityManager.shared.refresh()
         guard !needsOnboarding else { return }
+
+        isReadingSelection = true
+        defer { isReadingSelection = false }
         let target = ReplacementTarget.current()
         guard let text = await TextRewriter.shared.readSelection() else { return }
 

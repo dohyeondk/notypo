@@ -20,7 +20,7 @@ Protect the user's clipboard and selected text first. Then improve the proofread
 - [x] **11. Reduce idle polling.** Refresh permissions and model availability on relevant events or use longer intervals outside onboarding. [AccessibilityManager](Notypo/Controllers/AccessibilityManager.swift) and [ProofreadService](Notypo/Controllers/ProofreadService.swift)
 - [x] **12. Replace fixed delays.** Review the 100 ms clipboard waits and 500 ms proofreading delay. Prefer completion signals where available. [TextRewriter](Notypo/Controllers/TextRewriter.swift) and [ProofreadView](Notypo/Views/ProofreadView.swift)
 - [x] **13. Report launch-at-login failures.** Surface registration errors and synchronize the toggle with the system setting. [LaunchManager](Notypo/Controllers/LaunchManager.swift)
-- [ ] **14. Prevent overlapping sessions.** Define how repeated hotkeys affect pending reads, active inference, and open panels. [AppState](Notypo/Controllers/AppState.swift)
+- [x] **14. Prevent overlapping sessions.** Ignore repeated shortcuts while reading a selection or showing the proofreading panel. Allow a new request after Discard or a successful Apply. [AppState](Notypo/Controllers/AppState.swift)
 
 ## Maintenance and CI
 
