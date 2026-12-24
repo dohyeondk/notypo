@@ -33,8 +33,8 @@ class ProofreadSession: Identifiable {
         return DiffSegment.attributedString(from: segments)
     }
 
-    var onDiscard: (() -> Void)?
-    var onApply: ((String) -> Void)?
+    var onDismiss: (() -> Void)?
+    var onApply: ((String) async -> Void)?
 
     init(originalText: String) {
         self.originalText = originalText

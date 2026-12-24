@@ -14,7 +14,7 @@ struct ProofreadView: View {
     private var toolbar: some View {
         HStack(spacing: 20) {
             DiscardButton {
-                session.onDiscard?()
+                session.onDismiss?()
             }
 
             Group {
@@ -26,8 +26,14 @@ struct ProofreadView: View {
 
                 CopyButton(string: session.corrected)
 
-                ApplyButton {
-                    session.onApply?(session.corrected)
+                if case .succeeded(let corrected) = session.phase {
+                    if let apply = session.onApply {
+                        ApplyButton { Task { await apply(corrected) } }
+                    } else {
+                        Text("Copy and paste manually")
+                            .foregroundStyle(.secondary)
+                            .help("Notypo can’t verify the original selection.")
+                    }
                 }
             }
             .opacity(session.isProcessing ? 0 : 1)

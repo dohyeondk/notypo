@@ -5,9 +5,9 @@ final class TextRewriter {
 
     static let shared = TextRewriter(pasteboard: .general, sendCommand: simulateCommand)
 
-    enum Command: CGKeyCode {
-        case copy = 0x08
-        case paste = 0x09
+    enum Command: Equatable {
+        case copy
+        case paste(pid_t)
     }
 
     private let pasteboard: NSPasteboard
@@ -36,19 +36,25 @@ final class TextRewriter {
         return pasteboard.string(forType: .string)
     }
 
-    func replaceSelection(with text: String) async {
-        guard !isUsingPasteboard, !Task.isCancelled else { return }
+    func replaceSelection(
+        with text: String,
+        at target: ReplacementTarget,
+        currentTarget: @MainActor () -> ReplacementTarget? = ReplacementTarget.current
+    ) async -> Bool {
+        guard !isUsingPasteboard, !Task.isCancelled else { return false }
         isUsingPasteboard = true
         defer { isUsingPasteboard = false }
 
-        guard let snapshot = snapshotItems() else { return }
+        guard let snapshot = snapshotItems(), currentTarget() == target,
+              pasteboard.changeCount == snapshot.changeCount else { return false }
 
         let pasteCount = pasteboard.prepareForNewContents(with: .currentHostOnly)
         defer { restore(snapshot.items, ifUnchangedSince: pasteCount) }
-        guard pasteboard.setString(text, forType: .string), pasteboard.changeCount == pasteCount else { return }
+        guard pasteboard.setString(text, forType: .string), pasteboard.changeCount == pasteCount else { return false }
 
-        sendCommand(.paste)
+        sendCommand(.paste(target.processID))
         await waitForCommand()
+        return true
     }
 
     private func snapshotItems() -> (changeCount: Int, items: [NSPasteboardItem])? {
@@ -85,12 +91,16 @@ final class TextRewriter {
     private static func simulateCommand(_ command: Command) {
         let source = CGEventSource(stateID: .hidSystemState)
 
-        let keyDown = CGEvent(keyboardEventSource: source, virtualKey: command.rawValue, keyDown: true)
-        keyDown?.flags = .maskCommand
-        keyDown?.post(tap: .cghidEventTap)
-
-        let keyUp = CGEvent(keyboardEventSource: source, virtualKey: command.rawValue, keyDown: false)
-        keyUp?.flags = .maskCommand
-        keyUp?.post(tap: .cghidEventTap)
+        let key: CGKeyCode = command == .copy ? 0x08 : 0x09
+        for isDown in [true, false] {
+            let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: isDown)
+            event?.flags = .maskCommand
+            switch command {
+            case .copy:
+                event?.post(tap: .cghidEventTap)
+            case .paste(let processID):
+                event?.postToPid(processID)
+            }
+        }
     }
 }

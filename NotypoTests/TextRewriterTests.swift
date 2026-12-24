@@ -5,6 +5,16 @@ import Testing
 @MainActor
 struct TextRewriterTests {
 
+    private func target(
+        processID: pid_t = 101,
+        field: AXUIElement = AXUIElementCreateApplication(101),
+        location: Int = 2,
+        text: String = "tyop"
+    ) -> ReplacementTarget {
+        let range = NSRange(location: location, length: text.utf16.count)
+        return ReplacementTarget(processID: processID, field: field, range: range, text: text)
+    }
+
     @Test func readingRestoresAllItemsAndFormatsBeforeReview() async throws {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
@@ -33,13 +43,15 @@ struct TextRewriterTests {
     @Test func applyRestoresWhatWasCopiedDuringReview() async {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
+        let original = target()
         var pastedText: String?
         let rewriter = TextRewriter(pasteboard: board) { command in
             switch command {
             case .copy:
                 board.clearContents()
                 board.setString("tyop", forType: .string)
-            case .paste:
+            case .paste(let processID):
+                #expect(processID == original.processID)
                 pastedText = board.string(forType: .string)
             }
         }
@@ -49,7 +61,8 @@ struct TextRewriterTests {
         #expect(board.pasteboardItems?.isEmpty == true)
         board.clearContents()
         board.setString("copied during review", forType: .string)
-        await rewriter.replaceSelection(with: "typo")
+        let applied = await rewriter.replaceSelection(with: "typo", at: original, currentTarget: { original })
+        #expect(applied)
         #expect(pastedText == "typo")
         #expect(board.string(forType: .string) == "copied during review")
     }
@@ -138,12 +151,39 @@ struct TextRewriterTests {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         board.setString("original", forType: .string)
+        let original = target()
         let rewriter = TextRewriter(pasteboard: board) { _ in
             board.clearContents()
             board.setString("new copy", forType: .string)
         }
 
-        await rewriter.replaceSelection(with: "corrected")
+        let applied = await rewriter.replaceSelection(with: "corrected", at: original, currentTarget: { original })
+        #expect(applied)
         #expect(board.string(forType: .string) == "new copy")
+    }
+
+    @Test func changedOrUnavailableTargetLeavesClipboardAndSelectionUntouched() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("clipboard", forType: .string)
+        let count = board.changeCount
+        let original = target()
+        let changes: [ReplacementTarget?] = [
+            target(processID: 202),
+            target(field: AXUIElementCreateApplication(202)),
+            target(location: 10),
+            target(text: "edit"),
+            nil
+        ]
+
+        let rewriter = TextRewriter(pasteboard: board) { _ in
+            Issue.record("Unexpected paste into a changed or unavailable target")
+        }
+        for current in changes {
+            let applied = await rewriter.replaceSelection(with: "typo", at: original, currentTarget: { current })
+            #expect(!applied)
+            #expect(board.changeCount == count)
+            #expect(board.string(forType: .string) == "clipboard")
+        }
     }
 }
