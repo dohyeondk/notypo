@@ -96,3 +96,45 @@ struct ProofreadCancellationTests {
         #expect(session.phase == .cancelled)
     }
 }
+
+@MainActor
+struct ProofreadQuotationTests {
+
+    private final class StubSession: ProofreadSession {
+        var response = ""
+        var requestedText: String?
+
+        override func requestCorrection(text: String, toneGuide: String) async throws -> String {
+            requestedText = text
+            return response
+        }
+    }
+
+    @Test(arguments: [
+        (#""Hello, world!""#, "Hello, world!", "Hello, world!", #""Hello, world!""#),
+        (#""teh""#, "teh", #""the""#, #""the""#),
+        ("teh", "teh", #""the""#, "the"),
+        (" \n“' teh '”\t", "teh", "the", " \n“' the '”\t"),
+        (#"""teh"""#, "teh", "the", #"""the"""#),
+        (#"Fix "teh" typo."#, #"Fix "teh" typo."#, #"Fix "the" typo."#, #"Fix "the" typo."#)
+    ])
+    func preservesQuotes(original: String, body: String, response: String, expected: String) async {
+        let session = StubSession(originalText: original)
+        session.response = response
+        session.start()
+        await session.task?.value
+
+        #expect(session.requestedText == body)
+        #expect(session.phase == .succeeded(corrected: expected))
+    }
+
+    @Test(arguments: ["\"", "\"\"", " \t“ ”\n"])
+    func quotesWithoutTextSkipInference(original: String) async {
+        let session = StubSession(originalText: original)
+        session.start()
+        await session.task?.value
+
+        #expect(session.requestedText == nil)
+        #expect(session.isPerfect)
+    }
+}
