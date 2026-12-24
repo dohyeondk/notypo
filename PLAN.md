@@ -15,7 +15,7 @@ Protect the user's clipboard and selected text first. Then improve the proofread
 
 - [x] **7. Optimize diffs.** Skip identical inputs, cache results, and bound the time and memory spent on the quadratic longest common subsequence table on the main actor. [DiffSegment](Notypo/Model/DiffSegment.swift)
 - [x] **8. Improve multilingual diffs.** Handle newlines, tabs, punctuation, and languages without space-separated words. [DiffSegment](Notypo/Model/DiffSegment.swift)
-- [ ] **9. Support long selections.** Allow scrolling past 20 lines and explain model context limits. [ProofreadView](Notypo/Views/ProofreadView.swift)
+- [x] **9. Support long selections.** Allow scrolling past 20 lines and explain model context limits. [ProofreadView](Notypo/Views/ProofreadView.swift)
 - [ ] **10. Explain failures.** Show an actionable message and disable Apply when inference fails. [ProofreadSession](Notypo/Controllers/ProofreadSession.swift)
 - [ ] **11. Reduce idle polling.** Refresh permissions and model availability on relevant events or use longer intervals outside onboarding. [AccessibilityManager](Notypo/Controllers/AccessibilityManager.swift) and [ProofreadService](Notypo/Controllers/ProofreadService.swift)
 - [ ] **12. Replace fixed delays.** Review the 100 ms clipboard waits and 500 ms proofreading delay. Prefer completion signals where available. [TextRewriter](Notypo/Controllers/TextRewriter.swift) and [ProofreadView](Notypo/Views/ProofreadView.swift)
