@@ -43,6 +43,33 @@ struct ProofreadSessionLifecycleTests {
         }
     }
 
+    @Test func contextLimitKeepsOriginalSelection() async {
+        let session = StubSession(originalText: "original")
+        session.response = { _ in
+            throw LanguageModelSession.GenerationError.exceededContextWindowSize(.init(debugDescription: "Too long"))
+        }
+        session.start()
+        await session.task?.value
+
+        #expect(session.phase == .selectionTooLong)
+        #expect(session.attributedString == AttributedString("original"))
+        #expect(session.corrected == session.originalText)
+    }
+
+    #if compiler(>=6.4)
+    @available(macOS 27, *)
+    @Test func recognizesContextSizeExceeded() {
+        let error = LanguageModelError.contextSizeExceeded(
+            .init(contextSize: 100, tokenCount: 101, debugDescription: "Too long")
+        )
+        #expect(ProofreadSession.Phase.failure(for: error) == .selectionTooLong)
+    }
+    #endif
+
+    @Test func invalidResponseIsNotAContextLimit() {
+        #expect(ProofreadSession.Phase.failure(for: ProofreadSession.CorrectionError.invalidResponse) == .failed)
+    }
+
     @Test func retryClearsPreviousDiff() async {
         let session = StubSession(originalText: "original")
         let original = AttributedString("original")

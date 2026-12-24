@@ -6,7 +6,7 @@ struct ProofreadView: View {
     @Bindable var session: ProofreadSession
 
     private var tintColor: Color {
-        if session.phase == .failed { return .red.opacity(0.3) }
+        if session.phase == .failed || session.phase == .selectionTooLong { return .red.opacity(0.3) }
         if session.isPerfect { return .green.opacity(0.3) }
         return .clear
     }
@@ -18,8 +18,14 @@ struct ProofreadView: View {
             }
 
             Group {
-                RetryButton {
-                    session.start()
+                if session.phase == .selectionTooLong {
+                    Text("Too much text for Apple Intelligence. Select a shorter passage.")
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    RetryButton {
+                        session.start()
+                    }
                 }
 
                 Spacer()
@@ -51,6 +57,7 @@ struct ProofreadView: View {
             TextView(string: session.attributedString)
 
             toolbar
+                .frame(minHeight: 24)
                 .padding(12)
                 .background(.regularMaterial)
         }
@@ -74,11 +81,15 @@ private struct TextView: View {
     let string: AttributedString
 
     var body: some View {
-        Text(string)
-            .font(.title2)
-            .lineLimit(20)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(12)
+        ScrollView {
+            Text(string)
+                .font(.title2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+        }
+        .frame(maxHeight: 420)
+        .scrollBounceBehavior(.basedOnSize)
     }
 }
 

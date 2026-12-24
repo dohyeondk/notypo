@@ -11,7 +11,20 @@ class ProofreadSession: Identifiable {
         case processing
         case succeeded(corrected: String)
         case failed
+        case selectionTooLong
         case cancelled
+
+        static func failure(for error: Error) -> Self {
+            #if compiler(>=6.4)
+            if #available(macOS 27, *), case LanguageModelError.contextSizeExceeded = error {
+                return .selectionTooLong
+            }
+            #endif
+            if case LanguageModelSession.GenerationError.exceededContextWindowSize = error {
+                return .selectionTooLong
+            }
+            return .failed
+        }
     }
 
     let id = UUID()
@@ -63,7 +76,7 @@ class ProofreadSession: Identifiable {
                 }
                 phase = .succeeded(corrected: corrected)
             } catch {
-                if !Task.isCancelled { phase = .failed }
+                if !Task.isCancelled { phase = .failure(for: error) }
             }
         }
     }
