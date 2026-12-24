@@ -4,7 +4,7 @@ Protect the user's clipboard and selected text first. Then improve the proofread
 
 ## High priority • Correctness
 
-- [ ] **1. Preserve the clipboard.** Restore the previous contents immediately after reading the selection. Take a fresh snapshot for Apply. Preserve all items and formats, respect newer copies, and leave the panel's explicit Copy action intact. [TextRewriter](Notypo/Controllers/TextRewriter.swift)
+- [x] **1. Preserve the clipboard.** Restore the previous contents immediately after reading the selection. Take a fresh snapshot for Apply. Preserve all items and formats, respect newer copies, and leave the panel's explicit Copy action intact. [TextRewriter](Notypo/Controllers/TextRewriter.swift)
 - [ ] **2. Validate the replacement target.** Check the original app, focused field, and selection before applying a correction. If the target changed, offer Copy instead. [AppState](Notypo/Controllers/AppState.swift)
 - [ ] **3. Fix cancellation.** Cancel pending work on Discard and prevent canceled requests from starting inference or publishing results. [ProofreadView](Notypo/Views/ProofreadView.swift)
 - [ ] **4. Preserve quotation marks.** Distinguish model delimiters from quotes in the user's text. A live test stripped both quotes from `"Hello, world!"`. [ProofreadSession](Notypo/Controllers/ProofreadSession.swift)
