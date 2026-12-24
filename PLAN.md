@@ -1,0 +1,54 @@
+# Notypo maintenance plan
+
+Protect the user's clipboard and selected text first. Then improve the proofreading experience and make releases easier to verify.
+
+## High priority • Correctness
+
+- [ ] **1. Preserve the clipboard.** Restore the previous contents immediately after reading the selection. Take a fresh snapshot for Apply. Preserve all items and formats, respect newer copies, and leave the panel's explicit Copy action intact. [TextRewriter](Notypo/Controllers/TextRewriter.swift)
+- [ ] **2. Validate the replacement target.** Check the original app, focused field, and selection before applying a correction. If the target changed, offer Copy instead. [AppState](Notypo/Controllers/AppState.swift)
+- [ ] **3. Fix cancellation.** Cancel pending work on Discard and prevent canceled requests from starting inference or publishing results. [ProofreadView](Notypo/Views/ProofreadView.swift)
+- [ ] **4. Preserve quotation marks.** Distinguish model delimiters from quotes in the user's text. A live test stripped both quotes from `"Hello, world!"`. [ProofreadSession](Notypo/Controllers/ProofreadSession.swift)
+- [ ] **5. Handle whitespace-only selections.** Skip inference for blank input. A selection of three whitespace characters doubled to six in testing. [ProofreadSession](Notypo/Controllers/ProofreadSession.swift)
+- [ ] **6. Fix onboarding advancement.** Cancel delayed advancement when the user clicks Continue and recheck the current step and permissions before advancing. The delay can otherwise skip the Apple Intelligence check. [OnboardingViewModel](Notypo/Controllers/OnboardingViewModel.swift)
+
+## Medium priority • Performance and usability
+
+- [ ] **7. Optimize diffs.** Skip identical inputs, cache results, and bound the time and memory spent on the quadratic longest common subsequence table on the main actor. [DiffSegment](Notypo/Model/DiffSegment.swift)
+- [ ] **8. Improve multilingual diffs.** Handle newlines, tabs, punctuation, and languages without space-separated words. [DiffSegment](Notypo/Model/DiffSegment.swift)
+- [ ] **9. Support long selections.** Allow scrolling past 20 lines and explain model context limits. [ProofreadView](Notypo/Views/ProofreadView.swift)
+- [ ] **10. Explain failures.** Show an actionable message and disable Apply when inference fails. [ProofreadSession](Notypo/Controllers/ProofreadSession.swift)
+- [ ] **11. Reduce idle polling.** Refresh permissions and model availability on relevant events or use longer intervals outside onboarding. [AccessibilityManager](Notypo/Controllers/AccessibilityManager.swift) and [ProofreadService](Notypo/Controllers/ProofreadService.swift)
+- [ ] **12. Replace fixed delays.** Review the 100 ms clipboard waits and 500 ms proofreading delay. Prefer completion signals where available. [TextRewriter](Notypo/Controllers/TextRewriter.swift) and [ProofreadView](Notypo/Views/ProofreadView.swift)
+- [ ] **13. Report launch-at-login failures.** Surface registration errors and synchronize the toggle with the system setting. [LaunchManager](Notypo/Controllers/LaunchManager.swift)
+- [ ] **14. Prevent overlapping sessions.** Define how repeated hotkeys affect pending reads, active inference, and open panels. [AppState](Notypo/Controllers/AppState.swift)
+
+## Maintenance and CI
+
+- [ ] Separate the 100-attempt live model evaluation from deterministic unit tests. It took 24 seconds in the initial review and skips when the model is unavailable. [ProofreadSessionTests](NotypoTests/ProofreadSessionTests.swift)
+- [ ] Add regression tests for cancellation, whitespace, quotes, onboarding, clipboard restoration, and failed inference.
+- [ ] Inject system and model dependencies into AppState and ProofreadSession to make tests independent of shared state.
+- [ ] Remove the unused permissionDidChange notification. [AccessibilityManager](Notypo/Controllers/AccessibilityManager.swift)
+- [ ] Track the application's Package.resolved file for repeatable builds. [.gitignore](.gitignore)
+- [ ] Align the test target's Swift 5 and macOS 26.2 settings with the app's Swift 6 and macOS 26.0 settings. [Xcode project](Notypo.xcodeproj/project.pbxproj)
+- [ ] Stop suppressing DMG creation failures, validate the artifact, and gate publishing on tests. [Release workflow](.github/workflows/release.yml)
+- [ ] Update the [README](README.md) to describe manual Apply and remove the unsupported auto-dismiss claim.
+
+## Feature candidates
+
+- Accept or reject individual corrections.
+- Switch between original, corrected, and diff views.
+- Offer custom proofreading presets for casual, professional, and academic writing.
+- Position the panel near the selection.
+- Offer optional automatic application for quick corrections.
+- Check for updates in the app.
+- Make panel font size configurable.
+- Support a custom dictionary for names and technical terms.
+
+## Proposed releases
+
+| Version | Scope |
+| --- | --- |
+| 0.5.2 | Clipboard and replacement safety, cancellation, quotes, whitespace, and onboarding |
+| 0.6.0 | Diff performance, multilingual text, long selections, and error handling |
+| 0.6.1 | Dependency management, deterministic tests, CI, and documentation |
+| 0.7.0 | Individual corrections, presets, and panel customization |
