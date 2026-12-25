@@ -7,14 +7,7 @@ final class AccessibilityManager {
 
     static let shared = AccessibilityManager()
 
-    static let permissionDidChange = Notification.Name("AccessibilityPermissionDidChange")
-
-    private(set) var isGranted: Bool = AXIsProcessTrusted() {
-        didSet {
-            guard isGranted != oldValue else { return }
-            NotificationCenter.default.post(name: Self.permissionDidChange, object: self)
-        }
-    }
+    private(set) var isGranted = AXIsProcessTrusted()
 
     func refresh() {
         isGranted = AXIsProcessTrusted()
