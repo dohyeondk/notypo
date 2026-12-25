@@ -39,6 +39,22 @@ struct ProofreadSessionLifecycleTests {
     }
     #endif
 
+    @Test func retryRecoversFromFailedInference() async {
+        let session = StubSession(originalText: "original")
+        session.response = { _ in throw ProofreadSession.CorrectionError.invalidResponse }
+        session.start()
+        await session.task?.value
+
+        #expect(session.phase == .failed)
+        #expect(!session.isPerfect)
+        #expect(session.corrected == session.originalText)
+
+        session.response = { _ in "corrected" }
+        session.start()
+        await session.task?.value
+        #expect(session.phase == .succeeded(corrected: "corrected"))
+    }
+
     @Test func failedRetryClearsCorrection() async {
         let session = StubSession(originalText: "original")
         session.start()
@@ -135,6 +151,8 @@ struct ProofreadQuotationTests {
         (#""Hello, world!""#, "Hello, world!", #""Hello, world!""#),
         (#""teh""#, #""the""#, #""the""#),
         ("teh", #""the""#, "the"),
+        ("\t\u{00A0}teh\r\n", " the\n", "\t\u{00A0}the\r\n"),
+        (" 「teh」\n", "“the”", " 「the」\n"),
         (" \n“' teh '”\t", "the", " \n“' the '”\t"),
         (#"""teh"""#, "the", #"""the"""#),
         ("„teh“", #""the""#, "„the“"),
@@ -155,6 +173,8 @@ struct ProofreadQuotationTests {
     @Test(arguments: [
         (#"He said "teh""#, #"He said "the"."#),
         (#"Fix "teh" typo."#, "Fix the typo."),
+        ("Fix “teh” typo.", "Fix ‘the’ typo."),
+        ("teh", " \t“ ”\n"),
         ("teh", "")
     ])
     func rejectsUnsafeCorrections(original: String, response: String) async {
