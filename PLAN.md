@@ -28,7 +28,7 @@ Protect the user's clipboard and selected text first. Then improve the proofread
 - [x] **16. Add regression tests.** Cover cancellation, whitespace, quotes, onboarding, clipboard restoration, and failed inference.
 - [x] **17. Inject system and model dependencies.** Test AppState and ProofreadSession independently of shared state.
 - [x] **18. Remove the unused permission notification.** Observe access through [AccessibilityManager](Notypo/Controllers/AccessibilityManager.swift).
-- [ ] Track the application's Package.resolved file for repeatable builds. [.gitignore](.gitignore)
+- [x] **19. Track the app’s [Package.resolved](Notypo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved).** Keep package versions consistent across builds.
 - [ ] Align the test target's Swift 5 and macOS 26.2 settings with the app's Swift 6 and macOS 26.0 settings. [Xcode project](Notypo.xcodeproj/project.pbxproj)
 - [ ] Stop suppressing DMG creation failures, validate the artifact, and gate publishing on tests. [Release workflow](.github/workflows/release.yml)
 - [ ] Update the [README](README.md) to describe manual Apply and remove the unsupported auto-dismiss claim.
