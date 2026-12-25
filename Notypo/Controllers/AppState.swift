@@ -1,14 +1,21 @@
 import KeyboardShortcuts
 import Observation
-import SwiftUI
 
 @MainActor
 @Observable
 final class AppState {
 
-    var needsOnboarding: Bool {
-        !AccessibilityManager.shared.isGranted || ProofreadService.shared.availability != .available
+    struct Dependencies {
+        let refreshPermissions: @MainActor () -> Void
+        let needsOnboarding: @MainActor () -> Bool
+        let currentTarget: @MainActor () -> ReplacementTarget?
+        let readSelection: @MainActor () async -> String?
+        let replaceSelection: @MainActor (String, ReplacementTarget) async -> Bool
+        let makeSession: @MainActor (String) -> ProofreadSession
     }
+
+    private let dependencies: Dependencies
+    var needsOnboarding: Bool { dependencies.needsOnboarding() }
 
     private var isReadingSelection = false
     private(set) var currentSession: ProofreadSession? {
@@ -23,7 +30,21 @@ final class AppState {
         isReadingSelection || currentSession?.isProcessing == true
     }
 
-    init() {
+    init(dependencies: Dependencies) {
+        self.dependencies = dependencies
+    }
+
+    convenience init() {
+        self.init(dependencies: Dependencies(
+            refreshPermissions: AccessibilityManager.shared.refresh,
+            needsOnboarding: {
+                !AccessibilityManager.shared.isGranted || ProofreadService.shared.availability != .available
+            },
+            currentTarget: ReplacementTarget.current,
+            readSelection: TextRewriter.shared.readSelection,
+            replaceSelection: { await TextRewriter.shared.replaceSelection(with: $0, at: $1) },
+            makeSession: { ProofreadSession(originalText: $0) }
+        ))
         KeyboardShortcuts.onKeyDown(for: .hotkey) { [weak self] in
             guard let self else { return }
             Task { @MainActor in await self.handleHotkey() }
@@ -32,15 +53,15 @@ final class AppState {
 
     func handleHotkey() async {
         guard canStartProofreading else { return }
-        AccessibilityManager.shared.refresh()
+        dependencies.refreshPermissions()
         guard !needsOnboarding else { return }
 
         isReadingSelection = true
         defer { isReadingSelection = false }
-        let target = ReplacementTarget.current()
-        guard let text = await TextRewriter.shared.readSelection() else { return }
+        let target = dependencies.currentTarget()
+        guard let text = await dependencies.readSelection() else { return }
 
-        let session = ProofreadSession(originalText: text)
+        let session = dependencies.makeSession(text)
         currentSession = session
 
         session.onDismiss = { [weak self, weak session] in
@@ -50,8 +71,8 @@ final class AppState {
 
         guard let target, target.text == text else { return }
         session.onApply = { [weak self, weak session] corrected in
-            guard let session, self?.currentSession === session else { return }
-            if await TextRewriter.shared.replaceSelection(with: corrected, at: target) {
+            guard let self, let session, self.currentSession === session else { return }
+            if await self.dependencies.replaceSelection(corrected, target) {
                 session.onDismiss?()
             } else {
                 session.onApply = nil

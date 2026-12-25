@@ -26,7 +26,7 @@ Protect the user's clipboard and selected text first. Then improve the proofread
 
 - [x] **15. Separate the live model evaluation.** Run the 100-attempt Apple Intelligence evaluation only when explicitly enabled. [LiveProofreadTests](NotypoTests/LiveProofreadTests.swift)
 - [x] **16. Add regression tests.** Cover cancellation, whitespace, quotes, onboarding, clipboard restoration, and failed inference.
-- [ ] Inject system and model dependencies into AppState and ProofreadSession to make tests independent of shared state.
+- [x] **17. Inject system and model dependencies.** Test AppState and ProofreadSession independently of shared state.
 - [ ] Remove the unused permissionDidChange notification. [AccessibilityManager](Notypo/Controllers/AccessibilityManager.swift)
 - [ ] Track the application's Package.resolved file for repeatable builds. [.gitignore](.gitignore)
 - [ ] Align the test target's Swift 5 and macOS 26.2 settings with the app's Swift 6 and macOS 26.0 settings. [Xcode project](Notypo.xcodeproj/project.pbxproj)

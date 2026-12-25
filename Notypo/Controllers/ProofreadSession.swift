@@ -4,7 +4,9 @@ import SwiftUI
 
 @MainActor
 @Observable
-class ProofreadSession: Identifiable {
+final class ProofreadSession: Identifiable {
+
+    typealias Model = @MainActor (String) async throws -> String
 
     enum Phase: Equatable {
         case ready
@@ -29,6 +31,7 @@ class ProofreadSession: Identifiable {
 
     let id = UUID()
     let originalText: String
+    private let model: Model
 
     private(set) var phase: Phase = .ready
     @ObservationIgnored private(set) var task: Task<Void, Never>?
@@ -50,8 +53,11 @@ class ProofreadSession: Identifiable {
     var onDismiss: (() -> Void)?
     var onApply: ((String) async -> Void)?
 
-    init(originalText: String) {
+    init(originalText: String, model: @escaping Model = {
+        try await ProofreadSession.modelResponse(to: $0, toneGuide: ProofreadService.shared.toneGuide)
+    }) {
         self.originalText = originalText
+        self.model = model
         originalPreview = AttributedString(originalText)
     }
 
@@ -63,8 +69,7 @@ class ProofreadSession: Identifiable {
         task = Task {
             do {
                 try Task.checkCancellation()
-                let toneGuide = ProofreadService.shared.toneGuide
-                let corrected = try await proofread(text: originalText, toneGuide: toneGuide)
+                let corrected = try await proofread()
                 try Task.checkCancellation()
                 if corrected != originalText {
                     let preview = await DiffSegment.preview(original: originalText, corrected: corrected)
@@ -84,7 +89,7 @@ class ProofreadSession: Identifiable {
         phase = .cancelled
     }
 
-    func proofread(text: String, toneGuide: String) async throws -> String {
+    static func modelResponse(to text: String, toneGuide: String) async throws -> String {
         var systemPrompt = """
             You are a proofreading assistant. \
             Fix typos, spelling errors, and grammar mistakes in the user's text. \
@@ -100,27 +105,22 @@ class ProofreadSession: Identifiable {
             systemPrompt += "\nTone guide: \(toneGuide)"
         }
 
-        return try await Self.correctingBody(of: text) { input in
-            let session = LanguageModelSession { systemPrompt }
-            return try await session.respond(to: "Text to proofread:\n\(input)").content
-        }
+        let session = LanguageModelSession { systemPrompt }
+        return try await session.respond(to: "Text to proofread:\n\(text)").content
     }
 
     enum CorrectionError: Error {
         case invalidResponse
     }
 
-    static func correctingBody(
-        of text: String,
-        using correct: (String) async throws -> String
-    ) async throws -> String {
-        guard let original = editableBody(of: text) else { return text }
-        let response = try await correct(text)
-        guard let replacement = editableBody(of: response),
-              quotationMarks(in: replacement) == quotationMarks(in: original) else {
+    func proofread() async throws -> String {
+        guard let original = Self.editableBody(of: originalText) else { return originalText }
+        let response = try await model(originalText)
+        guard let replacement = Self.editableBody(of: response),
+              Self.quotationMarks(in: replacement) == Self.quotationMarks(in: original) else {
             throw CorrectionError.invalidResponse
         }
-        return text[..<original.startIndex] + String(replacement) + text[original.endIndex...]
+        return originalText[..<original.startIndex] + String(replacement) + originalText[original.endIndex...]
     }
 
     private static func quotationMarks(in text: Substring) -> [Substring] {
