@@ -102,6 +102,26 @@ struct TextRewriterTests {
         #expect(board.string(forType: .string) == "original")
     }
 
+    @Test func cancellationAfterPostingPasteStillRestoresClipboard() async {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("original", forType: .string)
+        let original = target()
+        let rewriter = TextRewriter(pasteboard: board) { command in
+            #expect(command == .paste(original.processID))
+            #expect(board.string(forType: .string) == "typo")
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+
+        let request = Task {
+            await rewriter.replaceSelection(with: "typo", at: original, currentTarget: { original })
+        }
+        let applied = await request.value
+        #expect(applied)
+        #expect(request.isCancelled)
+        #expect(board.string(forType: .string) == "original")
+    }
+
     @Test func overlappingRequestsCannotCaptureTemporaryClipboardContents() async {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }

@@ -27,13 +27,16 @@ struct OnboardingViewModelTests {
         let model = OnboardingViewModel { $0 != step || ready }
         model.advance(from: .welcome)
         #expect(model.step == step)
+        #expect(!model.canAdvance)
         #expect(model.autoAdvanceStep == nil)
 
         ready = true
+        #expect(model.canAdvance)
         let scheduled = try #require(model.autoAdvanceStep)
         ready = false
         model.advance(from: scheduled)
         #expect(model.step == step)
+        #expect(!model.canAdvance)
         #expect(model.autoAdvanceStep == nil)
 
         ready = true
