@@ -24,7 +24,7 @@ Protect the user's clipboard and selected text first. Then improve the proofread
 
 ## Maintenance and CI
 
-- [ ] Separate the 100-attempt live model evaluation from deterministic unit tests. It took 24 seconds in the initial review and skips when the model is unavailable. [ProofreadSessionTests](NotypoTests/ProofreadSessionTests.swift)
+- [x] **15. Separate the live model evaluation.** Run the 100-attempt Apple Intelligence evaluation only when explicitly enabled. [LiveProofreadTests](NotypoTests/LiveProofreadTests.swift)
 - [ ] Add regression tests for cancellation, whitespace, quotes, onboarding, clipboard restoration, and failed inference.
 - [ ] Inject system and model dependencies into AppState and ProofreadSession to make tests independent of shared state.
 - [ ] Remove the unused permissionDidChange notification. [AccessibilityManager](Notypo/Controllers/AccessibilityManager.swift)
