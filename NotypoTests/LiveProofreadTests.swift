@@ -16,11 +16,13 @@ struct LiveProofreadTests {
     func preservesCorrectText() async {
         let attempts = 100
         let text = "Proofread"
-        let session = ProofreadSession(originalText: text)
+        let session = ProofreadSession(originalText: text) {
+            try await ProofreadSession.modelResponse(to: $0, toneGuide: "")
+        }
         var exactMatches = 0
 
         for _ in 0..<attempts {
-            if let result = try? await session.proofread(text: text, toneGuide: ""), result == text {
+            if let result = try? await session.proofread(), result == text {
                 exactMatches += 1
             }
         }
