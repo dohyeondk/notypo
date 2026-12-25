@@ -2,7 +2,7 @@
 
 ## Setup
 
-1. Use **macOS 26+** and **Xcode 26+**. Enable **Apple Intelligence** in System Settings to proofread text or run the live evaluation.
+1. To match CI, use **Xcode 27.3** (Swift 6.4) on macOS 26.6 or later. The app and tests target macOS 26.0. Enable **Apple Intelligence** in System Settings to proofread text or run the live evaluation.
 2. Clone the repo and open `Notypo.xcodeproj` — dependencies resolve automatically
 3. Build and run (`Cmd+R`), then grant Accessibility permission when prompted
 
