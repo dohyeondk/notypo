@@ -30,7 +30,7 @@ Protect the user's clipboard and selected text first. Then improve the proofread
 - [x] **18. Remove the unused permission notification.** Observe access through [AccessibilityManager](Notypo/Controllers/AccessibilityManager.swift).
 - [x] **19. Track the app’s [Package.resolved](Notypo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved).** Keep package versions consistent across builds.
 - [x] **20. Align build settings.** Inherit Swift 6 and macOS 26.0 for both targets and use Xcode 27.3 for tests and releases. [Xcode project](Notypo.xcodeproj/project.pbxproj)
-- [ ] Stop suppressing DMG creation failures, validate the artifact, and gate publishing on tests. [Release workflow](.github/workflows/release.yml)
+- [x] **21. Gate releases on tests.** Fail on DMG creation errors and verify the image and bundled app signature before publishing. [Release workflow](.github/workflows/release.yml)
 - [ ] Update the [README](README.md) to describe manual Apply and remove the unsupported auto-dismiss claim.
 
 ## Feature candidates

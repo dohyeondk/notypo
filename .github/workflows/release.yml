@@ -12,7 +12,11 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
   release:
+    needs: test
     runs-on: xcode-27
     permissions:
       contents: write
@@ -76,6 +80,7 @@ jobs:
       - name: Create DMG
         run: |
           brew install create-dmg
+          ditto "$RUNNER_TEMP/export/$APP_NAME.app" "$RUNNER_TEMP/dmg/$APP_NAME.app"
 
           create-dmg \
             --volname "$APP_NAME" \
@@ -86,8 +91,16 @@ jobs:
             --hide-extension "$APP_NAME.app" \
             --app-drop-link 450 190 \
             "$RUNNER_TEMP/$APP_NAME-$VERSION.dmg" \
-            "$RUNNER_TEMP/export/$APP_NAME.app" \
-          || true
+            "$RUNNER_TEMP/dmg"
+
+      - name: Verify DMG and app signature
+        run: |
+          image="$RUNNER_TEMP/$APP_NAME-$VERSION.dmg"
+          hdiutil verify "$image"
+          mountpoint=$(mktemp -d)
+          diskutil image attach --readOnly --nobrowse --mountPoint "$mountpoint" "$image"
+          trap 'diskutil eject "$mountpoint"' EXIT
+          codesign --verify --deep --strict "$mountpoint/$APP_NAME.app"
 
       - uses: lando/notarize-action@v2
         with:
