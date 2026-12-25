@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![macOS 26+](https://img.shields.io/badge/macOS-26%2B-black?logo=apple)](https://developer.apple.com/macos/)
 
-A macOS menu bar app that proofreads your text using Apple Intelligence. Select text anywhere, hit a shortcut, and typos are fixed in place with a floating diff panel showing what changed.
+Notypo is a macOS menu bar app that proofreads selected text using Apple Intelligence. Review suggested edits in a floating panel before applying them.
 
 <p align="center">
   <img src="screenshot.png" alt="Notypo proofreading demo" width="600">
@@ -16,10 +16,9 @@ Grab the latest DMG from [GitHub Releases](https://github.com/dohyeondk/notypo/r
 ## Features
 
 - **Global keyboard shortcut** — trigger proofreading from any app (default: `⌃Space`, customizable)
-- **In-place correction** — selected text is replaced with the corrected version automatically
-- **Floating diff panel** — shows word-level changes with strikethrough for removals and green for additions
+- **Floating diff panel** — shows deletions in pink with strikethrough and additions in mint
+- **In-place correction** — choose **Apply** to replace the original selection, or **Discard** to leave it unchanged
 - **Tone guide** — optionally steer corrections toward a specific tone (e.g. casual, formal)
-- **Auto-dismiss** — correction panel disappears after a configurable duration, or on any keypress
 
 ## Requirements
 
@@ -36,6 +35,9 @@ Grab the latest DMG from [GitHub Releases](https://github.com/dohyeondk/notypo/r
 3. Grant Accessibility permission when prompted
 4. Ensure Apple Intelligence is enabled in System Settings
 5. Select text in any app and press `⌃Space`
+6. Review the suggestions, then press `Return` to **Apply** or `Esc` to **Discard**
+
+If Notypo can’t verify the original selection, use **Copy** (`⌘C`) and paste the corrected text manually.
 
 ### For contributors
 
@@ -56,7 +58,7 @@ git tag v0.3.0
 git push origin v0.3.0
 ```
 
-GitHub Actions will build, sign, notarize, package a DMG, and create a GitHub Release automatically.
+GitHub Actions runs the tests, builds and signs the app, verifies the DMG and app signature, and publishes the notarized DMG as a GitHub Release.
 
 ## License
 
